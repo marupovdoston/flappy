@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Flappy Math Bird</title>
+  <style>
+    body { 
+      margin:0; 
+      background:#0a0a0a; 
+      display:flex; 
+      justify-content:center; 
+      align-items:center; 
+      height:100vh; 
+      overflow:hidden; 
+      font-family: Arial, sans-serif;
+      touch-action: manipulation; /* Touch kechikishini oldini oladi */
+    }
+
+    #gameContainer {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      height: 100%;
+      max-height: 650px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    canvas { 
+      background:#87CEEB; 
+      border:5px solid #222; 
+      border-radius:20px; 
+      box-shadow:0 10px 30px rgba(0,0,0,0.8);
+      width: 100%; /* Ekran kengligiga moslashadi */
+      height: auto;
+      max-height: 90vh;
+    }
+
+    .screen { 
+      position:absolute; 
+      top:0; left:0; 
+      width:100%; 
+      height:100%; 
+      background:rgba(0,0,0,0.92); 
+      color:white; 
+      border-radius:20px; 
+      display:flex; 
+      flex-direction:column; 
+      align-items:center; 
+      justify-content:center;
+      z-index: 10;
+    }
+
+    .hidden { display:none !important; }
+
+    h1 { font-size:40px; max-size: 50px; color:#FFEB3B; text-shadow:0 0 15px #FFEB3B; margin: 10px; }
+    
+    button { 
+      padding:15px 40px; 
+      font-size:24px; 
+      margin:10px; 
+      background:#FF5722; 
+      color:white; 
+      border:none; 
+      border-radius:15px; 
+      box-shadow:0 6px #C41E00; 
+      cursor:pointer;
+      width: 80%; /* Telefonda bosish oson bo'lishi uchun */
+    }
+
+    button:active { transform:translateY(4px); box-shadow: 0 2px #C41E00; }
+
+    /* OPTIONS FON VA STIL (Responsive) */
+    #options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      padding: 15px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid #FFEB3B;
+      border-radius: 15px;
+      width: 85%;
+    }
+
+    .option {
+      background: #4CAF50;
+      color: white;
+      padding: 12px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      border-radius: 10px;
+      border-bottom: 4px solid #2E7D32;
+    }
+
+    .shop-scroll {
+      width: 90%;
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+
+    .shop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.1);
+      margin: 5px 0;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+
+    .shop-item button { width: auto; padding: 8px 15px; font-size: 14px; margin: 0; }
+
+    /* Kichik ekranlar uchun qo'shimcha moslashuv */
+    @media (max-width: 400px) {
+      h1 { font-size: 40px; }
+      #problem { font-size: 28px !important; }
+      .option { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="gameContainer">
+  <canvas id="canvas" width="400" height="600"></canvas>
+
+  <div id="menu" class="screen">
+    <h1>FLAPPY MATH</h1>
+    <button id="startBtn">START</button>
+    <button id="shopBtn">SHOP</button>
+    <p style="font-size:22px;margin-top:20px;">Tangalar: <span id="coinsDisplay">0</span></p>
+  </div>
+
+  <div id="mathScreen" class="screen hidden">
+    <h2 style="color:#FFEB3B; font-size: 20px;">8-9 SINF MISOLI</h2>
+    <p id="problem" style="font-size:32px;margin:20px;text-align:center;"></p>
+    <div id="options"></div>
+  </div>
+
+  <div id="shopScreen" class="screen hidden">
+    <h2 style="color:#FFEB3B;">STORE</h2>
+    <p style="font-size:20px;">Tangalar: <span id="shopCoins">0</span></p>
+    <div class="shop-scroll" id="shopContent"></div>
+    <button id="backBtn" style="background:#555;margin-top:15px; width: 60%;">Orqaga</button>
+  </div>
+</div>
+
+<script>
+// Qolgan barcha JavaScript kodingiz o'zgarmasdan qoladi
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let state = "menu";
+let readyToPlay = false;
+let score = 0;
+let coins = parseInt(localStorage.getItem('coins')) || 0;
+
+let bird = { x: 80, y: 280, vy: 0, radius: 19, angle: 0, color: "#FFEB3B", img: null, trail: false };
+let pipes = [];
+let particles = [];
+
+let owned = { blue: localStorage.getItem('owned_blue')==='true', red: localStorage.getItem('owned_red')==='true', trail: localStorage.getItem('owned_trail')==='true' };
+
+function saveAll() {
+  localStorage.setItem('coins', coins);
+  Object.keys(owned).forEach(k => localStorage.setItem('owned_'+k, owned[k]));
+}
+
+function createExplosion(x, y) {
+  for(let i = 0; i < 30; i++) {
+    particles.push({
+      x, y,
+      vx: Math.random()*8 - 4,
+      vy: Math.random()*8 - 6,
+      life: 30,
+      size: Math.random()*5 + 3,
+      color: i%3===0 ? "#FF5722" : "#FFEB3B"
+    });
+  }
+}
+
+function updateParticles() {
+  for(let i = particles.length-1; i >= 0; i--) {
+    let p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life--;
+    if(p.life <= 0) particles.splice(i,1);
+  }
+}
+
+function drawParticles() {
+  for(let p of particles) {
+    ctx.globalAlpha = p.life / 30;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBird() {
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+  ctx.rotate(bird.angle * Math.PI / 180);
+  if(bird.img) {
+    ctx.drawImage(bird.img, -bird.radius, -bird.radius, bird.radius*2, bird.radius*2);
+  } else {
+    let grad = ctx.createRadialGradient(-8,-10,6, 10,12,26);
+    grad.addColorStop(0,"#FFFFFF");
+    grad.addColorStop(1,bird.color);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0,0,bird.radius,bird.radius*0.8,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#FF9800";
+    ctx.beginPath(); ctx.moveTo(14,0); ctx.lineTo(29,-8); ctx.lineTo(29,8); ctx.fill();
+    ctx.fillStyle = "#FFF"; ctx.beginPath(); ctx.arc(9,-8,8,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(11,-8,4,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+let correctAnswer = 0;
+function generateMath() {
+  const type = Math.random() < 0.6 ? "linear" : "quadratic";
+  let txt = "";
+  if(type === "linear") {
+    let a = Math.floor(Math.random()*5)+3;
+    let b = Math.floor(Math.random()*25)-12;
+    let x = Math.floor(Math.random()*13)+5;
+    txt = `${a}x + ${b} = ${a*x + b}`;
+    correctAnswer = x;
+  } else {
+    let r1 = Math.floor(Math.random()*7)+3;
+    let r2 = Math.floor(Math.random()*7)+3;
+    if(r1===r2) r2++;
+    let s = r1+r2, p = r1*r2;
+    txt = `x² - ${s}x + ${p} = 0`;
+    correctAnswer = Math.max(r1,r2);
+  }
+  
+  document.getElementById("problem").textContent = txt;
+  const opts = document.getElementById("options");
+  opts.innerHTML = "";
+  
+  let answers = [correctAnswer];
+  while(answers.length < 4) {
+    let w = correctAnswer + Math.floor(Math.random()*13)-6;
+    if(w>0 && !answers.includes(w)) answers.push(w);
+  }
+  answers.sort(() => Math.random()-0.5);
+  
+  answers.forEach(ans => {
+    let div = document.createElement("div");
+    div.className = "option";
+    div.textContent = ans;
+    div.onclick = (e) => {
+      e.stopPropagation(); // Click hodisasini canvasga o'tib ketishini oldini oladi
+      document.getElementById("mathScreen").classList.add("hidden");
+      if(ans === correctAnswer) {
+        state = "playing";
+        readyToPlay = false;
+        resetGame();
+      } else {
+        state = "menu";
+        document.getElementById("menu").classList.remove("hidden");
+      }
+    };
+    opts.appendChild(div);
+  });
+}
+
+function resetGame() {
+  bird.y = 280; bird.vy = 0; bird.angle = 0;
+  pipes = []; particles = []; score = 0;
+  for(let i=0; i<3; i++) pipes.push({x:450 + i*230, top:Math.random()*170 + 110, passed:false});
+}
+
+function loop() {
+  ctx.clearRect(0,0,400,600);
+  let sky = ctx.createLinearGradient(0,0,0,600);
+  sky.addColorStop(0,"#81D4FA"); sky.addColorStop(1,"#4FC3F7");
+  ctx.fillStyle = sky; ctx.fillRect(0,0,400,600);
+
+  if(state === "playing") {
+    if(readyToPlay) {
+      bird.vy += 0.35;
+      bird.y += bird.vy;
+      bird.angle = Math.min(Math.max(bird.vy * 3, -35), 35);
+    } else {
+      ctx.fillStyle = "white";
+      ctx.font = "bold 20px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("Ekran bosing!", 200, 520);
+    }
+
+    for(let i=0; i<pipes.length; i++) {
+      let p = pipes[i];
+      p.x -= 2.5;
+      ctx.fillStyle = "#66BB6A";
+      ctx.fillRect(p.x, 0, 72, p.top);
+      ctx.fillStyle = "#388E3C";
+      ctx.fillRect(p.x+6, 0, 60, p.top);
+      let bottom = p.top + 240;
+      ctx.fillStyle = "#66BB6A";
+      ctx.fillRect(p.x, bottom, 72, 600);
+      ctx.fillStyle = "#388E3C";
+      ctx.fillRect(p.x+6, bottom, 60, 600);
+
+      if(bird.x + bird.radius > p.x && bird.x - bird.radius < p.x+72 &&
+         (bird.y - bird.radius < p.top || bird.y + bird.radius > bottom)) {
+        createExplosion(bird.x, bird.y);
+        state = "menu";
+        document.getElementById("menu").classList.remove("hidden");
+      }
+
+      if(!p.passed && p.x + 72 < bird.x) {
+        p.passed = true;
+        score++;
+        coins += 5;
+        saveAll();
+        document.getElementById("coinsDisplay").textContent = coins;
+      }
+    }
+
+    if(pipes[pipes.length-1].x < 160) pipes.push({x:430, top:Math.random()*170+110, passed:false});
+
+    if(bird.y + bird.radius > 580 || bird.y < 0) {
+      createExplosion(bird.x, bird.y);
+      state = "menu";
+      document.getElementById("menu").classList.remove("hidden");
+    }
+
+    drawBird();
+    updateParticles();
+    drawParticles();
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 58px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(score, 200, 85);
+  }
+  requestAnimationFrame(loop);
+}
+
+// Ham klaviatura, ham Touch uchun
+const handleAction = () => {
+  if(state === "playing") {
+    if(!readyToPlay) readyToPlay = true;
+    bird.vy = -7.5;
+    if(bird.trail) createExplosion(bird.x-20, bird.y+10);
+  }
+};
+
+canvas.addEventListener("touchstart", (e) => { e.preventDefault(); handleAction(); }, {passive: false});
+canvas.addEventListener("click", handleAction);
+
+document.getElementById("startBtn").onclick = () => {
+  state = "math_start";
+  generateMath();
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("mathScreen").classList.remove("hidden");
+};
+
+document.getElementById("shopBtn").onclick = () => {
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("shopScreen").classList.remove("hidden");
+  document.getElementById("shopContent").innerHTML = `
+    <div class="shop-item"><span>🔵 Ko'k - 80¤</span><button onclick="buyItem('blue',80,()=>{bird.color='#1976D2'})">${owned.blue?'✓':'Sotib olish'}</button></div>
+    <div class="shop-item"><span>🔴 Qizil - 150¤</span><button onclick="buyItem('red',150,()=>{bird.color='#D32F2F'})">${owned.red?'✓':'Sotib olish'}</button></div>
+    <div class="shop-item"><span>✨ Trail - 220¤</span><button onclick="buyItem('trail',220,()=>{bird.trail=true})">${owned.trail?'✓':'Sotib olish'}</button></div>
+  `;
+  document.getElementById("shopCoins").textContent = coins;
+};
+
+document.getElementById("backBtn").onclick = () => {
+  document.getElementById("shopScreen").classList.add("hidden");
+  document.getElementById("menu").classList.remove("hidden");
+};
+
+window.buyItem = function(key,price,action) {
+  if(coins >= price && !owned[key]) {
+    coins -= price; owned[key]=true; saveAll(); action(); 
+    document.getElementById("shopCoins").textContent = coins;
+    alert("✅ Sotib olindi!");
+  }
+};
+
+document.getElementById("coinsDisplay").textContent = coins;
+resetGame();
+loop();
+</script>
+</body>
+</html>

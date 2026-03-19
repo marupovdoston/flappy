@@ -1,0 +1,91 @@
+body {
+  margin: 0;
+  height: 100vh;
+  background: linear-gradient(to bottom, #4fc3f7, #81d4fa);
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+#container {
+  position: relative;
+}
+
+#canvas {
+  background: #87CEEB;
+  border: 4px solid #333;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+
+.screen {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.hidden { display: none !important; }
+
+h1, h2 { margin: 20px; text-shadow: 3px 3px 6px #000; }
+
+button {
+  padding: 14px 40px;
+  font-size: 22px;
+  margin: 12px;
+  border: none;
+  border-radius: 12px;
+  background: #ff5722;
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #c41e00;
+  transition: all 0.15s;
+}
+
+button:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #c41e00;
+}
+
+#options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin: 30px 0;
+}
+
+.option {
+  background: #2196f3;
+  padding: 20px;
+  font-size: 28px;
+  text-align: center;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.option:hover { background: #1976d2; transform: scale(1.08); }
+
+.item {
+  background: rgba(255,255,255,0.2);
+  padding: 15px;
+  margin: 15px;
+  border-radius: 10px;
+  width: 80%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#coinsDisplay, #shopCoins {
+  font-size: 24px;
+  margin: 20px;
+  color: #ffeb3b;
+}
